@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>نظام متابعة الآيفنتات</title>
+
+<style>
+*{
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body{
+    font-family: system-ui, -apple-system, Tahoma, Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+    padding: 12px;
+}
+
+.container{
+    max-width: 1000px;
+    margin: auto;
+}
+
+.card{
+    background: #fff;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 15px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+
+h2{
+    margin-top: 0;
+    font-size: 1.1rem;
+    color: #1e293b;
+}
+
+input, button{
+    width: 100%;
+    padding: 14px;
+    margin: 6px 0;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 16px; /* يمنع التكبير التلقائي في أجهزة iOS */
+    outline: none;
+   -webkit-appearance: none;
+}
+
+input:focus{
+    border-color: #2563eb;
+}
+
+button{
+    background: #2563eb;
+    color: white;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:active{
+    opacity: .8;
+    transform: scale(0.98);
+}
+
+.delete-btn{
+    background: #dc2626;
+    padding: 8px 12px;
+    margin: 0;
+    width: auto;
+}
+
+.export-btn{
+    background: #16a34a;
+}
+
+table{
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td{
+    border: 1px solid #e2e8f0;
+    padding: 10px;
+    text-align: center;
+    font-size: 14px;
+}
+
+th{
+    background: #2563eb;
+    color: white;
+}
+
+.table-wrapper{
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.result{
+    font-size: 18px;
+    font-weight: bold;
+    margin-top: 10px;
+    color: #16a34a;
+}
+
+.error-msg {
+    color: #dc2626;
+    font-size: 14px;
+    margin-top: 5px;
+    display: none;
+    font-weight: bold;
+}
+
+footer{
+    text-align: center;
+    margin-top: 20px;
+    padding: 15px;
+    background: #fff;
+    border-radius: 10px;
+    font-weight: bold;
+    color: #2563eb;
+    font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="card">
+        <h2>إضافة آيفنت</h2>
+        <input type="date" id="date">
+        <input type="text" id="employee" placeholder="اسم الموظف" dir="rtl" autocomplete="off">
+        <div id="addError" class="error-msg">الرجاء إدخال اسم الموظف والتاريخ!</div>
+        <button id="addBtn" type="button">إضافة</button>
+    </div>
+
+    <div class="card">
+        <h2>السجلات</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>التاريخ</th>
+                        <th>اسم الموظف</th>
+                        <th>حذف</th>
+                    </tr>
+                </thead>
+                <tbody id="eventsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>بحث عن موظف</h2>
+        <input type="month" id="monthFilter">
+        <input type="text" id="searchEmployee" placeholder="اسم الموظف" autocomplete="off">
+        <button id="searchBtn" type="button">بحث</button>
+        <div id="employeeResult" class="result"></div>
+    </div>
+
+    <div class="card">
+        <h2>ملخص الموظفين</h2>
+        <button id="refreshSummaryBtn" type="button">تحديث الملخص</button>
+        <button class="export-btn" id="exportBtn" type="button">تصدير Excel</button>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>الموظف</th>
+                        <th>عدد النزلات</th>
+                    </tr>
+                </thead>
+                <tbody id="summaryTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<footer>
+    © 2026 All Rights Reserved | Developed by Anas Shaheen
+</footer>
+
+<script>
+let events = [];
+
+// محاولة قراءة البيانات المخزنة بأمان
+try {
+    const saved = localStorage.getItem("events");
+    if (saved) events = JSON.parse(saved);
+} catch (e) {
+    console.log("Storage error");
+}
+
+function saveData(){
+    try {
+        localStorage.setItem("events", JSON.stringify(events));
+    } catch (e) {
+        console.log("Save error");
+    }
+}
+
+function renderEvents(){
+    const table = document.getElementById("eventsTable");
+    table.innerHTML = "";
+
+    events.forEach((event, index) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td>${event.date}</td>
+            <td>${event.employee}</td>
+            <td>
+                <button class="delete-btn" onclick="deleteEvent(${index})">حذف</button>
+            </td>
+        `;
+        table.appendChild(tr);
+    });
+}
+
+function addEvent(){
+    const dateInput = document.getElementById("date");
+    const employeeInput = document.getElementById("employee");
+    const errorMsg = document.getElementById("addError");
+    
+    const date = dateInput.value;
+    const employee = employeeInput.value.trim();
+
+    // التحقق من الإدخال
+    if(!date || !employee){
+        errorMsg.style.display = "block";
+        return;
+    }
+    
+    errorMsg.style.display = "none";
+
+    events.push({ date, employee });
+    saveData();
+    renderEvents();
+    generateSummary();
+
+    employeeInput.value = "";
+}
+
+function deleteEvent(index){
+    events.splice(index, 1);
+    saveData();
+    renderEvents();
+    generateSummary();
+}
+
+function employeeStats(){
+    const employee = document.getElementById("searchEmployee").value.trim().toLowerCase();
+    const month = document.getElementById("monthFilter").value;
+
+    if(!employee){
+        document.getElementById("employeeResult").innerText = "أدخل اسم الموظف للبحث";
+        return;
+    }
+
+    let count = 0;
+
+    events.forEach(event => {
+        const sameEmployee = event.employee.trim().toLowerCase() === employee;
+        const sameMonth = !month || event.date.slice(0, 7) === month;
+
+        if(sameEmployee && sameMonth){
+            count++;
+        }
+    });
+
+    document.getElementById("employeeResult").innerText = `${employee} نزل ${count} مرة`;
+}
+
+function generateSummary(){
+    const summary = {};
+
+    events.forEach(event => {
+        const name = event.employee.trim();
+        if(name) {
+            summary[name] = (summary[name] || 0) + 1;
+        }
+    });
+
+    const sorted = Object.entries(summary).sort((a, b) => b[1] - a[1]);
+    const table = document.getElementById("summaryTable");
+    table.innerHTML = "";
+
+    sorted.forEach(item => {
+        table.innerHTML += `
+            <tr>
+                <td>${item[0]}</td>
+                <td>${item[1]}</td>
+            </tr>
+        `;
+    });
+}
+
+function exportCSV(){
+    if(events.length === 0) return;
+
+    let csv = "\uFEFFاسم الموظف,عدد النزلات\n";
+    const summary = {};
+
+    events.forEach(event => {
+        const name = event.employee.trim();
+        if(name) summary[name] = (summary[name] || 0) + 1;
+    });
+
+    for(let employee in summary){
+        csv += `"${employee}",${summary[employee]}\n`;
+    }
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    
+    link.href = url;
+    link.download = "event-report.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// تهيئة التفاعلات
+window.onload = function() {
+    // تعيين تاريخ اليوم تلقائياً بصيغة مناسبة للتلفون
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    document.getElementById("date").value = `${year}-${month}-${day}`;
+
+    // ربط الضغط مباشرة
+    document.getElementById("addBtn").onclick = addEvent;
+    document.getElementById("searchBtn").onclick = employeeStats;
+    document.getElementById("refreshSummaryBtn").onclick = generateSummary;
+    document.getElementById("exportBtn").onclick = exportCSV;
+
+    renderEvents();
+    generateSummary();
+};
+</script>
+
+</body>
+</html>
